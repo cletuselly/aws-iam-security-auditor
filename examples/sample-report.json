@@ -1,0 +1,74 @@
+
+{
+    "success": true,
+    "total_findings": 3,
+    "total_rule_errors": 0,
+    "total_collection_errors": 0,
+    "findings": [
+        {
+            "finding_id": "IAM-ADMIN-001",
+            "title": "Potential unrestricted administrative access",
+            "severity": "CRITICAL",
+            "resource_type": "IAM Policy",
+            "resource_name": "Example-AdministratorAccess",
+            "description": "This policy contains an Allow statement with unrestricted actions and resources. Review its effective permissions.",
+            "evidence": {
+                "policy_name": "Example-AdministratorAccess",
+                "policy_arn": "arn:aws:iam::123456789012:policy/Example-AdministratorAccess",
+                "statement": {
+                    "Effect": "Allow",
+                    "Action": "*",
+                    "Resource": "*"
+                }
+            },
+            "recommendation": "Review whether unrestricted administrative access is required. Replace broad permissions with least-privilege permissions where possible.",
+            "detected_at": "2026-11-10T10:00:00+00:00"
+        },
+        {
+            "finding_id": "IAM-WILDCARD-001",
+            "title": "Broad wildcard permissions detected",
+            "severity": "HIGH",
+            "resource_type": "IAM Policy",
+            "resource_name": "Example-S3-Access",
+            "description": "This policy grants wildcard permissions within one or more AWS services across all resources. Review whether these permissions are necessary.",
+            "evidence": {
+                "policy_name": "Example-S3-Access",
+                "policy_arn": "arn:aws:iam::123456789012:policy/Example-S3-Access",
+                "wildcard_actions": [
+                    "s3:Get*"
+                ],
+                "resources": [
+                    "*"
+                ],
+                "statement": {
+                    "Effect": "Allow",
+                    "Action": "s3:Get*",
+                    "Resource": "*"
+                }
+            },
+            "recommendation": "Replace broad wildcard actions with specific permissions and restrict resources wherever possible.",
+            "detected_at": "2026-11-10T10:00:00+00:00"
+        },
+        {
+            "finding_id": "IAM-KEY-001",
+            "title": "Potentially stale IAM access key",
+            "severity": "MEDIUM",
+            "resource_type": "IAM Access Key",
+            "resource_name": "EXAMPLE-ACCESS-KEY-001",
+            "description": "An active access key belonging to example-user has not been used for approximately 120 days.",
+            "evidence": {
+                "username": "example-user",
+                "access_key_id": "EXAMPLE-ACCESS-KEY-001",
+                "status": "Active",
+                "created_at": "2025-01-10T09:00:00+00:00",
+                "last_used_date": "2026-07-13T10:00:00+00:00",
+                "days_unused": 120,
+                "inactivity_threshold_days": 90
+            },
+            "recommendation": "Confirm whether the access key is still required. If it is no longer needed, deactivate it, verify that dependent applications are unaffected, and then delete it.",
+            "detected_at": "2026-11-10T10:00:00+00:00"
+        }
+    ],
+    "rule_errors": [],
+    "collection_errors": []
+}
