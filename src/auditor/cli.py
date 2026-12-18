@@ -24,11 +24,11 @@ def parse_arguments(args=None):
     """Parse command-line arguments."""
 
     parser = argparse.ArgumentParser(
-    description=(
-        "Run an AWS IAM security audit. IAM inspection is read-only; "
-        "credential report generation is optional."
+        description=(
+            "Run an AWS IAM security audit. IAM inspection is read-only; "
+            "credential report generation is optional."
+        )
     )
-)
 
     parser.add_argument(
         "--profile",
@@ -58,9 +58,9 @@ def parse_arguments(args=None):
         "--include-credential-report",
         action="store_true",
         help=(
-    "Request AWS to generate an IAM credential report "
-    "and include it in the audit."
-),
+            "Request AWS to generate an IAM credential report "
+            "and include it in the audit."
+        ),
     )
 
     parsed_args = parser.parse_args(args)
@@ -140,10 +140,12 @@ def run_audit(args):
         include_credential_report=args.include_credential_report,
     )
 
+    users = audit_data.get("users", {}).get("users", [])
     policies = audit_data.get("policies", {}).get("policies", [])
     access_keys = audit_data.get("access_keys", {}).get("access_keys", [])
 
     analysis_result = run_security_analysis(
+        users=users,
         policies=policies,
         access_keys=access_keys,
         inactivity_days=args.inactivity_days,

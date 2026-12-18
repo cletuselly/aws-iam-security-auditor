@@ -23,6 +23,7 @@ def _collect_user_details(iam, user):
         ),
         "login_profile_exists": None,
         "mfa_devices": [],
+        "mfa_collection_complete": False,
         "access_keys": [],
         "groups": [],
         "attached_policies": [],
@@ -58,8 +59,9 @@ def _collect_user_details(iam, user):
             for device in page["MFADevices"]:
                 result["mfa_devices"].append({
                     "serial_number": device["SerialNumber"],
-                    "enabled": True,
                 })
+
+        result["mfa_collection_complete"] = True
 
     except (ClientError, BotoCoreError) as exc:
         result["collection_errors"].append(

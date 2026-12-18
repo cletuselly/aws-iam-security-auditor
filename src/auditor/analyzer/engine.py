@@ -3,6 +3,9 @@
 from auditor.analyzer.rules.admin_access import (
     detect_administrative_access,
 )
+from auditor.analyzer.rules.mfa import (
+    detect_users_without_mfa,
+)
 from auditor.analyzer.rules.stale_keys import (
     detect_stale_access_keys,
 )
@@ -17,11 +20,14 @@ def run_security_analysis(
     policies,
     access_keys,
     inactivity_days=90,
+    users=None,
 ):
     """Run all IAM security detection rules and collect findings and errors."""
 
     findings: list[Finding] = []
     rule_errors: list[RuleError] = []
+
+    users = users or []
 
     detection_rules = [
         (
@@ -38,6 +44,10 @@ def run_security_analysis(
                 access_keys,
                 inactivity_days=inactivity_days,
             ),
+        ),
+        (
+            "MFA detection",
+            lambda: detect_users_without_mfa(users),
         ),
     ]
 

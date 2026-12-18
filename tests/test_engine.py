@@ -241,3 +241,30 @@ def test_engine_continues_when_detection_rule_fails(monkeypatch):
     assert result.findings[0].title == (
         "Potentially stale IAM access key"
     )
+
+def test_engine_detects_users_without_mfa():
+    users = [
+        {
+            "username": "test-user",
+            "arn": "arn:aws:iam::123456789012:user/test-user",
+            "login_profile_exists": True,
+            "mfa_devices": [],
+            "mfa_collection_complete": True,
+        }
+    ]
+
+    result = run_security_analysis(
+        policies=[],
+        access_keys=[],
+        users=users,
+    )
+
+    assert result.success is True
+    assert len(result.findings) == 1
+
+    finding = result.findings[0]
+
+    assert finding.finding_id == "IAM-MFA-001"
+    assert finding.title == "Console-enabled IAM user without MFA"
+    assert finding.severity == "HIGH"
+    assert finding.resource_name == "test-user"
