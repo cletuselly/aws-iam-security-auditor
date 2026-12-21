@@ -1,4 +1,3 @@
-
 """Tests for the command-line interface and audit collection workflow."""
 
 from pathlib import Path
@@ -9,7 +8,7 @@ from auditor.models.analysis_result import AnalysisResult
 
 
 def test_collect_audit_data_runs_default_collectors(monkeypatch):
-    """Verify that all five default collectors are executed."""
+    """Verify that all six default collectors are executed."""
 
     calls = []
 
@@ -48,10 +47,21 @@ def test_collect_audit_data_runs_default_collectors(monkeypatch):
         "collect_iam_roles",
         make_collector("roles", {"roles": [], "collection_errors": []}),
     )
-
-    audit_data, collection_errors = cli.collect_audit_data(
-        session=object()
+    monkeypatch.setattr(
+        cli,
+        "collect_password_policy",
+        make_collector(
+            "password_policy",
+            {
+                "password_policy": None,
+                "uses_default_policy": True,
+                "collection_errors": [],
+                "complete": True,
+            },
+        ),
     )
+
+    audit_data, collection_errors = cli.collect_audit_data(session=object())
 
     assert calls == [
         "users",
@@ -59,16 +69,19 @@ def test_collect_audit_data_runs_default_collectors(monkeypatch):
         "access_keys",
         "groups",
         "roles",
+        "password_policy",
     ]
+
     assert set(audit_data) == {
         "users",
         "policies",
         "access_keys",
         "groups",
         "roles",
+        "password_policy",
     }
-    assert collection_errors == []
 
+    assert collection_errors == []
 
 
 def test_credential_report_is_optional(monkeypatch):
@@ -107,6 +120,16 @@ def test_credential_report_is_optional(monkeypatch):
         "collect_iam_roles",
         successful_collector("roles"),
     )
+    monkeypatch.setattr(
+        cli,
+        "collect_password_policy",
+        lambda session: {
+            "password_policy": None,
+            "uses_default_policy": False,
+            "collection_errors": [],
+            "complete": True,
+        },
+    )
 
     def fake_credentials_collector(session):
         calls.append("credentials")
@@ -121,9 +144,7 @@ def test_credential_report_is_optional(monkeypatch):
         fake_credentials_collector,
     )
 
-    audit_data, collection_errors = cli.collect_audit_data(
-        session=object()
-    )
+    audit_data, collection_errors = cli.collect_audit_data(session=object())
 
     assert calls == []
     assert "credentials" not in audit_data
@@ -137,6 +158,7 @@ def test_credential_report_is_optional(monkeypatch):
     assert calls == ["credentials"]
     assert "credentials" in audit_data
     assert collection_errors == []
+
 
 def test_collect_audit_data_preserves_collection_errors(monkeypatch):
     """Verify that collector failures do not stop other collectors."""
@@ -186,16 +208,25 @@ def test_collect_audit_data_preserves_collection_errors(monkeypatch):
         "collect_iam_roles",
         lambda session: successful_collector("roles"),
     )
-
-    audit_data, collection_errors = cli.collect_audit_data(
-        session=object()
+    monkeypatch.setattr(
+        cli,
+        "collect_password_policy",
+        lambda session: {
+            "password_policy": None,
+            "uses_default_policy": False,
+            "collection_errors": [],
+            "complete": True,
+        },
     )
+
+    audit_data, collection_errors = cli.collect_audit_data(session=object())
 
     assert audit_data["users"] == {}
     assert "policies" in audit_data
     assert "access_keys" in audit_data
     assert "groups" in audit_data
     assert "roles" in audit_data
+    assert "password_policy" in audit_data
 
     assert any("RuntimeError" in error for error in collection_errors)
 
@@ -206,19 +237,14 @@ def test_collect_audit_data_preserves_collection_errors(monkeypatch):
         collector_with_errors,
     )
 
-    audit_data, collection_errors = cli.collect_audit_data(
-        session=object()
+    audit_data, collection_errors = cli.collect_audit_data(session=object())
+
+    assert any("Unable to list some IAM users." in error for error in collection_errors)
+    assert any(
+        "test-user" in error and "Unable to retrieve MFA devices." in error
+        for error in collection_errors
     )
 
-    assert any(
-        "Unable to list some IAM users." in error
-        for error in collection_errors
-    )
-    assert any(
-        "test-user" in error
-        and "Unable to retrieve MFA devices." in error
-        for error in collection_errors
-    )
 
 def test_run_audit_completes_workflow_and_generates_reports(
     monkeypatch,
@@ -276,6 +302,7 @@ def test_run_audit_completes_workflow_and_generates_reports(
         assert kwargs["policies"] == audit_data["policies"]["policies"]
         assert kwargs["access_keys"] == audit_data["access_keys"]["access_keys"]
         assert kwargs["inactivity_days"] == 90
+        assert kwargs["password_policy"] == {}
         return analysis_result
 
     monkeypatch.setattr(
@@ -350,7 +377,6 @@ def test_main_returns_zero_when_audit_succeeds(monkeypatch, capsys):
     )
 
     exit_code = cli.main([])
-
     captured = capsys.readouterr()
 
     assert exit_code == 0
@@ -388,7 +414,6 @@ def test_main_returns_one_when_audit_is_incomplete(monkeypatch, capsys):
     )
 
     exit_code = cli.main([])
-
     captured = capsys.readouterr()
 
     assert exit_code == 1
@@ -409,7 +434,6 @@ def test_main_returns_two_when_audit_cannot_start(monkeypatch, capsys):
     )
 
     exit_code = cli.main([])
-
     captured = capsys.readouterr()
 
     assert exit_code == 2

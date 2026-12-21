@@ -1,4 +1,4 @@
-
+"""Tests for the central IAM security analysis engine."""
 
 from datetime import datetime, timedelta, timezone
 
@@ -30,9 +30,7 @@ def test_engine_detects_administrative_access():
 
     assert result.success is True
     assert len(result.findings) == 1
-    assert result.findings[0].title == (
-        "Potential unrestricted administrative access"
-    )
+    assert result.findings[0].title == ("Potential unrestricted administrative access")
 
 
 def test_engine_detects_wildcard_permissions():
@@ -158,9 +156,7 @@ def test_engine_collects_findings_from_all_detection_rules():
 
     assert result.success is True
 
-    finding_titles = {
-        finding.title for finding in result.findings
-    }
+    finding_titles = {finding.title for finding in result.findings}
 
     assert "Potential unrestricted administrative access" in finding_titles
     assert "Broad wildcard permissions detected" in finding_titles
@@ -180,7 +176,6 @@ def test_engine_respects_custom_inactivity_threshold():
         }
     ]
 
-    # A 30-day threshold should detect the key.
     result = run_security_analysis(
         policies=[],
         access_keys=access_keys,
@@ -191,7 +186,6 @@ def test_engine_respects_custom_inactivity_threshold():
     assert len(result.findings) == 1
     assert result.findings[0].evidence["inactivity_threshold_days"] == 30
 
-    # A 60-day threshold should not detect the key.
     result = run_security_analysis(
         policies=[],
         access_keys=access_keys,
@@ -231,16 +225,13 @@ def test_engine_continues_when_detection_rule_fails(monkeypatch):
     assert result.success is False
     assert len(result.rule_errors) == 1
 
-    assert result.rule_errors[0].rule_name == (
-        "Administrative access detection"
-    )
+    assert result.rule_errors[0].rule_name == ("Administrative access detection")
     assert result.rule_errors[0].error_type == "ValueError"
     assert result.rule_errors[0].message == "Invalid policy document"
 
     assert len(result.findings) == 1
-    assert result.findings[0].title == (
-        "Potentially stale IAM access key"
-    )
+    assert result.findings[0].title == ("Potentially stale IAM access key")
+
 
 def test_engine_detects_users_without_mfa():
     users = [
@@ -268,3 +259,30 @@ def test_engine_detects_users_without_mfa():
     assert finding.title == "Console-enabled IAM user without MFA"
     assert finding.severity == "HIGH"
     assert finding.resource_name == "test-user"
+
+
+def test_engine_detects_weak_password_policy():
+    password_policy = {
+        "password_policy": {
+            "MinimumPasswordLength": 8,
+            "RequireUppercaseCharacters": False,
+            "RequireLowercaseCharacters": True,
+            "RequireNumbers": False,
+            "RequireSymbols": False,
+            "PasswordReusePrevention": 5,
+        },
+        "uses_default_policy": False,
+        "collection_errors": [],
+        "complete": True,
+    }
+
+    result = run_security_analysis(
+        policies=[],
+        access_keys=[],
+        password_policy=password_policy,
+    )
+
+    assert result.success is True
+    assert len(result.findings) == 5
+
+    assert all(finding.finding_id == "IAM-PASSWORD-001" for finding in result.findings)

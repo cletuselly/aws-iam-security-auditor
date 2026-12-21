@@ -1,4 +1,3 @@
-
 """Command-line interface for the AWS IAM Security Auditor."""
 
 import argparse
@@ -12,6 +11,7 @@ from auditor.aws_session import create_aws_session, get_aws_identity
 from auditor.collector.access_keys import collect_iam_access_keys
 from auditor.collector.credentials import collect_credential_report
 from auditor.collector.groups import collect_iam_groups
+from auditor.collector.password_policy import collect_password_policy
 from auditor.collector.policies import collect_iam_policies
 from auditor.collector.roles import collect_iam_roles
 from auditor.collector.users import collect_iam_users
@@ -80,12 +80,11 @@ def collect_audit_data(session, include_credential_report=False):
         ("access_keys", collect_iam_access_keys),
         ("groups", collect_iam_groups),
         ("roles", collect_iam_roles),
+        ("password_policy", collect_password_policy),
     ]
 
     if include_credential_report:
-        collectors.append(
-            ("credentials", collect_credential_report)
-        )
+        collectors.append(("credentials", collect_credential_report))
 
     audit_data = {}
     collection_errors = []
@@ -96,13 +95,21 @@ def collect_audit_data(session, include_credential_report=False):
             audit_data[data_key] = result
 
             for error in result.get("collection_errors", []):
-                collection_errors.append(
-                    f"{data_key}: {error}"
-                )
+                collection_errors.append(f"{data_key}: {error}")
 
             records = result.get(data_key, [])
 
+            # Password policy is a single dictionary, not a list.
+            if isinstance(records, dict):
+                records = [records]
+
+            if records is None:
+                records = []
+
             for record in records:
+                if not isinstance(record, dict):
+                    continue
+
                 resource_name = (
                     record.get("username")
                     or record.get("policy_name")
@@ -112,15 +119,11 @@ def collect_audit_data(session, include_credential_report=False):
                 )
 
                 for error in record.get("collection_errors", []):
-                    collection_errors.append(
-                        f"{data_key} ({resource_name}): {error}"
-                    )
+                    collection_errors.append(f"{data_key} ({resource_name}): {error}")
 
         except Exception as exc:  # noqa: BLE001
             audit_data[data_key] = {}
-            collection_errors.append(
-                f"{data_key}: {type(exc).__name__}: {exc}"
-            )
+            collection_errors.append(f"{data_key}: {type(exc).__name__}: {exc}")
 
     return audit_data, collection_errors
 
@@ -143,12 +146,14 @@ def run_audit(args):
     users = audit_data.get("users", {}).get("users", [])
     policies = audit_data.get("policies", {}).get("policies", [])
     access_keys = audit_data.get("access_keys", {}).get("access_keys", [])
+    password_policy = audit_data.get("password_policy", {})
 
     analysis_result = run_security_analysis(
         users=users,
         policies=policies,
         access_keys=access_keys,
         inactivity_days=args.inactivity_days,
+        password_policy=password_policy,
     )
 
     analysis_result.collection_errors.extend(collection_errors)
@@ -206,10 +211,7 @@ def main(args=None):
     print(f"Audit Status: {status}")
     print(f"Total Findings: {len(analysis_result.findings)}")
     print(f"Rule Errors: {len(analysis_result.rule_errors)}")
-    print(
-        f"Collection Errors: "
-        f"{len(analysis_result.collection_errors)}"
-    )
+    print(f"Collection Errors: {len(analysis_result.collection_errors)}")
 
     print("\nGenerated Reports:")
 
