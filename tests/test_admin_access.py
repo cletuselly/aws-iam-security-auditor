@@ -49,8 +49,7 @@ def test_ignores_restricted_permissions():
 
     assert findings == []
 
-
-def test_skips_unrestricted_permissions_with_conditions():
+def test_flags_conditional_unrestricted_permissions_for_manual_review():
     policies = [
         {
             "policy_name": "ConditionalPolicy",
@@ -74,4 +73,29 @@ def test_skips_unrestricted_permissions_with_conditions():
 
     findings = detect_administrative_access(policies)
 
-    assert findings == []
+    assert len(findings) == 1
+    assert findings[0].severity == "MEDIUM"
+    assert findings[0].title == "Conditional administrative access — manual review"
+
+def test_detects_aws_managed_administrator_access():
+    policies = [
+        {
+            "policy_name": "AdministratorAccess",
+            "policy_arn": "arn:aws:iam::aws:policy/AdministratorAccess",
+            "policy_document": {
+                "Statement": [
+                    {
+                        "Effect": "Allow",
+                        "Action": "s3:GetObject",
+                        "Resource": "arn:aws:s3:::example-bucket/*",
+                    }
+                ]
+            },
+        }
+    ]
+
+    findings = detect_administrative_access(policies)
+
+    assert len(findings) == 1
+    assert findings[0].severity == "CRITICAL"
+    assert findings[0].resource_name == "AdministratorAccess"
