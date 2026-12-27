@@ -60,13 +60,57 @@ def test_ignores_inactive_access_key():
     assert findings == []
 
 
-def test_ignores_access_key_without_last_used_date():
+def test_detects_never_used_access_key_created_120_days_ago():
+    created_at = datetime.now(timezone.utc) - timedelta(days=120)
+
     access_keys = [
         {
             "username": "test-user",
             "access_key_id": "AKIANEVERUSED123",
             "status": "Active",
+            "created_at": created_at.isoformat(),
             "last_used_date": None,
+            "collection_errors": [],
+        }
+    ]
+
+    findings = detect_stale_access_keys(access_keys)
+
+    assert len(findings) == 1
+    assert findings[0].severity == "MEDIUM"
+    assert findings[0].resource_name == "AKIANEVERUSED123"
+
+
+def test_ignores_never_used_access_key_created_20_days_ago():
+    created_at = datetime.now(timezone.utc) - timedelta(days=20)
+
+    access_keys = [
+        {
+            "username": "test-user",
+            "access_key_id": "AKIANEWKEY123456",
+            "status": "Active",
+            "created_at": created_at.isoformat(),
+            "last_used_date": None,
+            "collection_errors": [],
+        }
+    ]
+
+    findings = detect_stale_access_keys(access_keys)
+
+    assert findings == []
+
+
+def test_ignores_key_when_last_used_collection_failed():
+    created_at = datetime.now(timezone.utc) - timedelta(days=120)
+
+    access_keys = [
+        {
+            "username": "test-user",
+            "access_key_id": "AKIAERRORKEY123",
+            "status": "Active",
+            "created_at": created_at.isoformat(),
+            "last_used_date": None,
+            "collection_errors": ["Access denied"],
         }
     ]
 
