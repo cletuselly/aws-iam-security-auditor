@@ -146,12 +146,14 @@ def run_audit(args):
     users = audit_data.get("users", {}).get("users", [])
     policies = audit_data.get("policies", {}).get("policies", [])
     access_keys = audit_data.get("access_keys", {}).get("access_keys", [])
+    roles = audit_data.get("roles", {}).get("roles", [])
     password_policy = audit_data.get("password_policy", {})
 
     analysis_result = run_security_analysis(
         users=users,
         policies=policies,
         access_keys=access_keys,
+        roles=roles,
         inactivity_days=args.inactivity_days,
         password_policy=password_policy,
     )

@@ -274,6 +274,9 @@ def test_run_audit_completes_workflow_and_generates_reports(
     audit_data = {
         "policies": {"policies": [{"policy_name": "test-policy"}]},
         "access_keys": {"access_keys": [{"username": "test-user"}]},
+        "roles": {
+        "roles": [{"role_name": "test-role"}],
+    },
     }
 
     collection_errors = ["users: Unable to retrieve some user details."]
@@ -304,7 +307,7 @@ def test_run_audit_completes_workflow_and_generates_reports(
         assert kwargs["inactivity_days"] == 90
         assert kwargs["password_policy"] == {}
         return analysis_result
-
+        assert kwargs["roles"] == audit_data["roles"]["roles"]
     monkeypatch.setattr(
         cli,
         "run_security_analysis",
