@@ -12,6 +12,9 @@ from auditor.analyzer.rules.password_policy import (
 from auditor.analyzer.rules.stale_keys import (
     detect_stale_access_keys,
 )
+from auditor.analyzer.rules.trust_policy import (
+    detect_broad_role_trust,
+)
 from auditor.analyzer.rules.wildcard_permissions import (
     detect_wildcard_permissions,
 )
@@ -25,6 +28,7 @@ def run_security_analysis(
     inactivity_days=90,
     users=None,
     password_policy=None,
+    roles=None,
 ):
     """Run all IAM security detection rules and collect findings and errors."""
 
@@ -33,6 +37,7 @@ def run_security_analysis(
 
     users = users or []
     password_policy = password_policy or {}
+    roles = roles or []
 
     detection_rules = [
         (
@@ -58,6 +63,10 @@ def run_security_analysis(
             "Password policy detection",
             lambda: detect_weak_password_policy(password_policy),
         ),
+        (
+            "IAM role trust policy detection",
+            lambda: detect_broad_role_trust(roles),
+        ),
     ]
 
     for rule_name, rule in detection_rules:
@@ -73,7 +82,6 @@ def run_security_analysis(
                     message=str(exc),
                 )
             )
-
     return AnalysisResult(
         findings=findings,
         rule_errors=rule_errors,

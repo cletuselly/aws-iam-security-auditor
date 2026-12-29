@@ -286,3 +286,29 @@ def test_engine_detects_weak_password_policy():
     assert len(result.findings) == 5
 
     assert all(finding.finding_id == "IAM-PASSWORD-001" for finding in result.findings)
+def test_engine_detects_broad_role_trust():
+    roles = [
+        {
+            "role_name": "BroadTrustRole",
+            "trust_policy": {
+                "Statement": [
+                    {
+                        "Effect": "Allow",
+                        "Principal": {"AWS": "*"},
+                        "Action": "sts:AssumeRole",
+                    }
+                ]
+            },
+        }
+    ]
+
+    result = run_security_analysis(
+        policies=[],
+        access_keys=[],
+        roles=roles,
+    )
+
+    assert result.success is True
+    assert len(result.findings) == 1
+    assert result.findings[0].finding_id == "IAM-TRUST-001"
+    assert result.findings[0].resource_name == "BroadTrustRole"
